@@ -41,7 +41,7 @@ Clock uncertainty is set to the Vitis HLS 2025 default (27%, effective target `7
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **`dual_tune_gen`** | `50 ns` (5 cyc) | **`1`** | 100 MSPS | `6.570 ns` | 4 | 2 | 209 | 236 |
 | **`Filter_FIR`** (Direct-Form) | `70 ns` (7 cyc) | **`1`** | 100 MSPS | `7.192 ns` | 0 | 14 | 763 | 397 |
-| **`Filter_FIR`** (Symmetric Folded) | `70 ns` (7 cyc) | **`1`** | 100 MSPS | **`6.078 ns`** | 0 | **`8`** | **`481`** | **`206`** |
+| **`Filter_FIR`** (Symmetric Folded) | `70 ns` (7 cyc) | **`1`** | 100 MSPS | **`6.078 ns`** | 0 | **`8`** | **`481`** | **`204`** |
 
 *Exploiting linear-phase coefficient symmetry (`h[k] = h[15 - k]`) cut DSP usage by **43%** (`14 → 8`), FFs by **37%** (`763 → 481`), and LUTs by **49%** (`397 → 204`) while improving timing slack (`7.192 → 6.078 ns`) at full `II = 1` throughput.*
 
