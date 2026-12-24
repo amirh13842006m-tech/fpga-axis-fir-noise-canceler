@@ -1,6 +1,6 @@
 # FPGA Real-Time AXI4-Stream FIR Noise Canceler (Vitis HLS + Vivado)
 
-A hardware-accelerated real-time digital signal processing (DSP) pipeline designed in **AMD Vitis HLS 2025** and integrated in **Vivado 2025** for Zynq-7000 FPGAs (`[YOUR_PART_NUMBER]`).
+A hardware-accelerated real-time digital signal processing (DSP) pipeline designed in **AMD Vitis HLS 2025** and integrated in **Vivado 2025** for Zynq-7000 FPGAs (`[xc7z020clg400-1]`).
 
 The system generates a continuous dual-tone signal (a 1.5625 MHz sine wave corrupted by 25 MHz high-frequency noise at 100 MSPS), streams it through an **AXI4-Stream** pipeline buffered by FIFOs, and removes the noise in real time using a **16-tap Hann-windowed low-pass FIR filter** achieving **1 sample/clock throughput (`II = 1`)**.
 
@@ -9,14 +9,12 @@ The system generates a continuous dual-tone signal (a 1.5625 MHz sine wave corru
 ## System Architecture
 
 ```text
-+--------------------+     +-----------------+     +------------------+     +-----------------+     +--------------+
-|  dual_tune_gen IP  | --> | AXIS Data FIFO  | --> |  Filter_FIR IP   | --> | AXIS Data FIFO  | --> |  M_AXIS_OUT  |
-|  (Dual-Port BRAM   |     |    (16-bit)     |     | (16-tap LPF,     |     |    (16-bit)     |     |  (Clean Wave |
-|   4096-entry LUT)  |     |                 |     |  II = 1, 100MSPS)|     |                 |     |   @ 100MSPS) |
-+--------------------+     +-----------------+     +------------------+     +-----------------+     +--------------+
-         ^
-  cfg_step1, cfg_gain1
-  cfg_step2, cfg_gain2
++---------------+   +--------+   +---------------+   +--------+   +------------+
+| dual_tune_gen |-->|  FIFO  |-->|  Filter_FIR   |-->|  FIFO  |-->| M_AXIS_OUT |
+| (BRAM 2P LUT) |   | 16-bit |   | (16-tap, II=1)|   | 16-bit |   | (100 MSPS) |
++---------------+   +--------+   +---------------+   +--------+   +------------+
+        ^
+step1/2, gain1/2
 ```
 
 ![Vivado Block Design](docs/block_design.png)
@@ -39,19 +37,20 @@ Behavioral simulation in Vivado (`100 MHz` clock, mixed VHDL/Verilog simulation)
 
 Clock uncertainty is set to the Vitis HLS 2025 default (27%, effective target `7.30 ns`).
 
-| HLS IP Core           | Latency           | Initiation Interval (`II`) | Throughput | Est. Delay | BRAM (18K) | DSP |   FF   | LUT   |
-| :---                  | :---:             | :---:                      | :---:      | :---:      | :---:      |:---:|  :---: | :---: |
-| **`dual_tune_gen`**   | `50 ns` (5 cyc)   | **`1`**                    | 100 MSPS   | `6.915 ns` | 4          | 2   | 209    | 236   |
-| **`Filter_FIR`**      | `70 ns` (7 cyc)   | **`1`**                    | 100 MSPS   | `7.192 ns` | 0          | 8   | 481    | 06    |
+| HLS IP Core | Latency | `II` | Throughput | Est. Delay | BRAM (18K) | DSP | FF | LUT |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`dual_tune_gen`** | `50 ns` (5 cyc) | **`1`** | 100 MSPS | `6.570 ns` | 4 | 2 | 209 | 236 |
+| **`Filter_FIR`** (Direct-Form) | `70 ns` (7 cyc) | **`1`** | 100 MSPS | `7.192 ns` | 0 | 14 | 763 | 397 |
+| **`Filter_FIR`** (Symmetric Folded) | `70 ns` (7 cyc) | **`1`** | 100 MSPS | **`6.078 ns`** | 0 | **`8`** | **`481`** | **`206`** |
 
-*Note: Vitis HLS optimized the two smallest outer direct-form FIR taps (`0.0040`) using shift-add logic, reducing DSP usage from 16 to 14. The `hls/fir_filter/FIR.cpp` source also includes the symmetric folded optimization to further halve DSP usage.*
+*Exploiting linear-phase coefficient symmetry (`h[k] = h[15 - k]`) cut DSP usage by **43%** (`14 → 8`), FFs by **37%** (`763 → 481`), and LUTs by **49%** (`397 → 204`) while improving timing slack (`7.192 → 6.078 ns`) at full `II = 1` throughput.*
 
 ### Synthesis Reports
 
 **Dual-Tone DDS Generator:**
 ![DDS Synthesis Report](docs/synth_dds.png)
 
-**16-Tap FIR Filter:**
+**16-Tap Symmetric FIR Filter:**
 ![FIR Synthesis Report](docs/synth_fir.png)
 
 ---
@@ -94,5 +93,5 @@ Clock uncertainty is set to the Vitis HLS 2025 default (27%, effective target `7
 
 ## Future Improvements
 
-- Add a dedicated benchmark table comparing non-pipelined baseline, direct-form (`II = 1`), and symmetric folded (`II = 1`) FIR implementations.
+- Add a non-pipelined baseline benchmark row to compare against the `II = 1` optimized architectures.
 - Add **AXI4-Lite** control registers and **AXI DMA** to deploy and verify live on a Zynq hardware board via the ARM Cortex-A9 PS.
